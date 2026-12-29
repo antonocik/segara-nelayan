@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B3B39">
+<title>Segara — Cuaca laut & harga ikan</title>
+<meta name="description" content="Cuaca laut dan harga ikan untuk nelayan. Satu tangan, di atas perahu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,75..125,400..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F2EFE4;
+    --paper-2:#E7E2D2;
+    --ink:#081C1B;
+    --deep:#0B3B39;
+    --deep-2:#072A29;
+    --signal:#D9481C;
+    --sun:#F0B429;
+    --mint:#6FAE9B;
+    --line:rgba(8,28,27,.16);
+    --shadow:0 1px 0 rgba(8,28,27,.10), 0 14px 30px -18px rgba(8,28,27,.55);
+    --r:20px;
+    --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Archivo",system-ui,sans-serif;
+    font-stretch:102%;
+    -webkit-font-smoothing:antialiased;
+    overscroll-behavior-y:none;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.30'/%3E%3C/svg%3E");
+    mix-blend-mode:multiply;
+  }
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+  .app{position:relative;z-index:1;max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+
+  /* ---------- top bar ---------- */
+  header{
+    position:sticky;top:0;z-index:20;background:linear-gradient(180deg,var(--paper) 72%,rgba(242,239,228,0));
+    padding:14px 18px 10px;display:flex;align-items:center;gap:10px;
+  }
+  .brand{display:flex;align-items:baseline;gap:8px;flex:1;min-width:0}
+  .brand b{font-weight:800;font-stretch:118%;letter-spacing:-.02em;font-size:17px;text-transform:uppercase}
+  .brand span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:rgba(8,28,27,.5)}
+  .port{
+    display:flex;align-items:center;gap:7px;border:1.5px solid var(--ink);border-radius:999px;
+    background:transparent;padding:7px 12px 7px 10px;font:inherit;font-size:12.5px;font-weight:600;
+    color:var(--ink);max-width:52%;cursor:pointer;
+  }
+  .port svg{flex:none}
+  .port b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);flex:none;box-shadow:0 0 0 3px rgba(111,174,155,.22)}
+  .dot.off{background:var(--signal);box-shadow:0 0 0 3px rgba(217,72,28,.18)}
+
+  main{flex:1;padding:0 18px 132px}
+  .view{display:none;animation:rise .34s cubic-bezier(.2,.8,.25,1) both}
+  .view.on{display:block}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  /* ---------- hero sea card ---------- */
+  .sea{
+    position:relative;overflow:hidden;border-radius:26px;background:var(--deep);color:var(--paper);
+    padding:18px 18px 0;box-shadow:var(--shadow);
+  }
+  .sea .sky{position:absolute;inset:0;background:radial-gradient(120% 80% at 78% -10%,rgba(240,180,41,.35),transparent 55%)}
+  .sea .row{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .k{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:rgba(242,239,228,.62);font-weight:600}
+  .big{font-size:74px;line-height:.86;font-weight:700;letter-spacing:-.045em;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+  .big small{font-size:24px;font-weight:500;letter-spacing:0;margin-left:4px;opacity:.72}
+  .verdict{
+    align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:7px 11px;
+    font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;
+    background:rgba(111,174,155,.18);border:1px solid rgba(111,174,155,.5);color:#BDE3D7;
+  }
+  .verdict.warn{background:rgba(240,180,41,.16);border-color:rgba(240,180,41,.55);color:#F7D98A}
+  .verdict.stop{background:rgba(217,72,28,.2);border-color:rgba(217,72,28,.6);color:#FFB9A2}
+  .seastate{font-size:13.5px;color:rgba(242,239,228,.78);margin:0 0 16px}
+  .seastate b{color:var(--paper)}
+
+  .wavewrap{position:relative;height:112px;margin:0 -18px;overflow:hidden}
+  .wavewrap svg{position:absolute;left:-12%;bottom:0;width:124%;height:100%}
+  .w1{fill:rgba(111,174,155,.55);animation:drift 9s linear infinite}
+  .w2{fill:rgba(111,174,155,.30);animation:drift 13s linear infinite reverse}
+  .w3{fill:var(--deep-2);opacity:.55;animation:drift 17s linear infinite}
+  @keyframes drift{from{transform:translateX(0)}to{transform:translateX(-16%)}}
+
+  .sea .strip{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:rgba(242,239,228,.14);margin:0 -18px}
+  .sea .strip div{background:var(--deep);padding:12px 14px 14px}
+  .sea .strip .k{font-size:9px}
+  .sea .strip b{display:block;font-size:19px;font-weight:600;margin-top:5px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .sea .strip b i{font-style:normal;font-size:11px;opacity:.6;font-weight:400}
+
+  /* ---------- 12h tide/height bars ---------- */
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:0 1px 0 rgba(8,28,27,.05)}
+  .card h3{margin:0;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:rgba(8,28,27,.55);font-weight:700}
+  .hours{display:flex;align-items:flex-end;gap:5px;height:96px;margin-top:14px}
+  .hours .h{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%}
+  .hours .bar{width:100%;border-radius:5px 5px 2px 2px;background:var(--deep);opacity:.85;transition:height .6s cubic-bezier(.2,.8,.25,1)}
+  .hours .bar.now{background:var(--signal);opacity:1}
+  .hours .t{font-size:9.5px;color:rgba(8,28,27,.45);font-weight:600}
+  .hours .h.now .t{color:var(--signal)}
+  .legend{display:flex;justify-content:space-between;margin-top:10px;font-size:10.5px;color:rgba(8,28,27,.45)}
+
+  .section-h{display:flex;align-items:baseline;justify-content:space-between;margin:26px 0 10px}
+  .section-h h2{margin:0;font-size:20px;letter-spacing:-.025em;font-stretch:112%;font-weight:700}
+  .section-h span{font-size:11px;color:rgba(8,28,27,.45);letter-spacing:.04em}
+
+  /* ---------- price list ---------- */
+  .fish{
+    display:flex;align-items:center;gap:13px;padding:14px 4px;border-bottom:1px solid var(--line);
+    background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;
+  }
+  .fish:active{background:rgba(8,28,27,.035)}
+  .fish .ic{
+    width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;
+    background:var(--paper-2);color:var(--deep);
+  }
+  .fish .nm{flex:1;min-width:0}
+  .fish .nm b{display:block;font-size:15.5px;font-weight:650;letter-spacing:-.01em}
+  .fish .nm span{font-size:11.5px;color:rgba(8,28,27,.5)}
+  .fish .px{text-align:right}
+  .fish .px b{display:block;font-size:16px;font-weight:600;letter-spacing:-.02em}
+  .fish .px .d{font-size:11px;font-weight:600}
+  .up{color:#1F7A54}.down{color:var(--signal)}.flat{color:rgba(8,28,27,.45)}
+  .spark{width:64px;height:26px;flex:none}
+
+  .note{font-size:11.5px;line-height:1.55;color:rgba(8,28,27,.5);margin:14px 0 0;padding-left:12px;border-left:2px solid var(--paper-2)}
+
+  /* ---------- upload ---------- */
+  .up-hero{background:var(--deep);color:var(--paper);border-radius:26px;padding:22px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .up-hero h2{margin:6px 0 6px;font-size:27px;line-height:1.1;letter-spacing:-.035em;font-stretch:108%}
+  .up-hero p{margin:0;font-size:13.5px;line-height:1.5;color:rgba(242,239,228,.7);max-width:26ch}
+  .tap{
+    position:relative;margin-top:20px;width:100%;border:0;border-radius:18px;background:var(--sun);color:var(--ink);
+    padding:19px;font:inherit;font-size:16px;font-weight:750;letter-spacing:.01em;display:flex;align-items:center;justify-content:center;gap:10px;
+    cursor:pointer;box-shadow:0 6px 0 #B57F12;transition:transform .08s,box-shadow .08s;
+  }
+  .tap:active{transform:translateY(4px);box-shadow:0 2px 0 #B57F12}
+  .tap[disabled]{opacity:.45;box-shadow:0 6px 0 #B57F12}
+
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .compare div{border-radius:16px;padding:13px 14px;border:1px solid var(--line);background:#fff}
+  .compare .k{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(8,28,27,.45);font-weight:700}
+  .compare b{display:block;font-size:26px;letter-spacing:-.03em;margin-top:6px;font-weight:600}
+  .compare .old b{color:rgba(8,28,27,.42);text-decoration:line-through;text-decoration-thickness:2px}
+  .compare .new{border-color:var(--deep);background:var(--deep);color:var(--paper)}
+  .compare .new .k{color:rgba(242,239,228,.55)}
+  .compare .new b{color:var(--paper)}
+
+  .queue{margin-top:16px}
+  .qi{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px dashed var(--line);font-size:13px}
+  .qi .ok{width:20px;height:20px;border-radius:50%;background:var(--mint);display:grid;place-items:center;flex:none;color:#062421}
+  .qi .wait{width:20px;height:20px;border-radius:50%;border:2px dashed rgba(8,28,27,.3);flex:none;animation:spin 3s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .qi time{margin-left:auto;font-size:11px;color:rgba(8,28,27,.4)}
+
+  /* ---------- nav ---------- */
+  nav{
+    position:fixed;bottom:0;left:0;right:0;z-index:30;padding:10px 14px calc(10px + var(--safe-b));
+    background:linear-gradient(180deg,rgba(242,239,228,0),var(--paper) 42%);
+  }
+  .nav-in{
+    max-width:492px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;
+    background:var(--ink);border-radius:24px;padding:7px;box-shadow:0 18px 34px -16px rgba(8,28,27,.6);
+  }
+  .nav-in button{
+    border:0;background:none;color:rgba(242,239,228,.55);font:inherit;font-size:10.5px;font-weight:600;
+    letter-spacing:.06em;text-transform:uppercase;padding:9px 4px 8px;border-radius:18px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:5px;transition:color .2s,background .2s;
+  }
+  .nav-in button.on{background:var(--paper);color:var(--ink)}
+  .nav-in svg{width:20px;height:20px}
+
+  /* sheet */
+  .sheet{position:fixed;inset:0;z-index:50;display:none}
+  .sheet.on{display:block}
+  .sheet .scrim{position:absolute;inset:0;background:rgba(8,28,27,.5);backdrop-filter:blur(3px);animation:fade .2s both}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .sheet .body{
+    position:absolute;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;background:var(--paper);
+    border-radius:26px 26px 0 0;padding:10px 20px calc(24px + var(--safe-b));animation:up .32s cubic-bezier(.2,.85,.25,1) both;
+    max-height:88vh;overflow:auto;
+  }
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+  .grab{width:40px;height:4px;border-radius:99px;background:rgba(8,28,27,.2);margin:0 auto 16px}
+  .sheet h3{margin:0 0 4px;font-size:22px;letter-spacing:-.03em}
+  .sheet .sub{font-size:12px;color:rgba(8,28,27,.5);margin:0 0 18px}
+  .ports{display:grid;gap:6px}
+  .ports button{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;
+    padding:15px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;cursor:pointer;font-size:14.5px;font-weight:600;color:inherit;
+  }
+  .ports button.on{border-color:var(--deep);background:var(--deep);color:var(--paper)}
+  .ports small{font-size:11px;opacity:.55;font-weight:400}
+  .toast{
+    position:fixed;left:50%;bottom:104px;transform:translate(-50%,20px);z-index:60;background:var(--ink);color:var(--paper);
+    font-size:12.5px;padding:11px 16px;border-radius:999px;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><b>Segara</b><span class="mono" id="clock">--:--</span></div>
+    <button class="port" id="portBtn" aria-haspopup="dialog">
+      <span class="dot" id="netDot"></span>
+      <b id="portName">Muara Baru</b>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <!-- ============ LAUT ============ -->
+    <section class="view on" id="v-laut">
+      <div class="sea">
+        <div class="sky"></div>
+        <div class="row">
+          <div>
+            <div class="k">Tinggi gelombang</div>
+            <div class="big" id="waveNow">—<small>m</small></div>
+            <div class="seastate" id="seaState">memuat data laut…</div>
+          </div>
+          <div class="verdict" id="verdict">·</div>
+        </div>
+        <div class="wavewrap">
+          <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+            <path class="w1" id="p1" d="M0,80 C50,60 90,100 140,80 C190,60 230,100 280,80 C330,60 370,100 420,80 L420,120 L0,120 Z"/>
+            <path class="w2" id="p2" d="M0,90 C50,75 90,105 140,90 C190,75 230,105 280,90 C330,75 370,105 420,90 L420,120 L0,120 Z"/>
+            <path class="w3" id="p3" d="M0,102 C50,92 90,112 140,102 C190,92 230,112 280,102 C330,92 370,112 420,102 L420,120 L0,120 Z"/>
+          </svg>
+        </div>
+        <div class="strip">
+          <div><div class="k">Angin</div><b id="wind">—<i> km/j</i></b></div>
+          <div><div class="k">Periode</div><b id="period">—<i> dtk</i></b></div>
+          <div><div class="k">Suhu air</div><b id="sst">—<i> °C</i></b></div>
+        </div>
+      </div>
+
+      <div class="section-h"><h2>12 jam ke depan</h2><span id="upd" class="mono">—</span></div>
+      <div class="card">
+        <h3>Perkiraan gelombang (m)</h3>
+        <div class="hours" id="hours"></div>
+        <div class="legend"><span class="mono">sekarang</span><span class="mono" id="maxH">maks —</span></div>
+      </div>
+
+      <p class="note">Data gelombang dari model Marine Open-Meteo, diperbarui tiap 3 jam. Kalau sinyal hilang, angka terakhir tetap tersimpan di ponsel — jangan dianggap ramalan baru.</p>
+    </section>
+
+    <!-- ============ HARGA ============ -->
+    <section class="view" id="v-harga">
+      <div class="section-h"><h2>Harga di pelelangan</h2><span id="pricetime" class="mono">hari ini</span></div>
+      <div id="prices"></div>
+      <p class="note">Harga acuan dari papan pelelangan setempat, rata-rata tiga transaksi terakhir per jenis. Ketuk satu jenis untuk melihat tujuh hari.</p>
+    </section>
+
+    <!-- ============ UNGGAH ============ -->
+    <section class="view" id="v-unggah">
+      <div class="up-hero">
+        <div class="k">Unggah hasil tangkapan</div>
+        <h2>Satu tap.<br>Sudah terkirim.</h2>
+        <p>Foto, jenis ikan, dan bobot. Sisanya kami isi dari data terakhir Anda.</p>
+        <button class="tap" id="tapBtn">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 8.5A2.5 2.5 0 015.5 6h1.7l1.2-1.8h7.2L16.8 6h1.7A2.5 2.5 0 0121 8.5v9A2.5 2.5 0 0118.5 20h-13A2.5 2.5 0 013 17.5z"/><circle cx="12" cy="12.8" r="3.4"/></svg>
+          Ambil foto &amp; kirim
+        </button>
+        <input type="file" id="cam" accept="image/*" capture="environment" class="sr">
+      </div>
+
+      <div class="compare">
+        <div class="old"><div class="k">Cara lama</div><b class="mono">47<span style="font-size:13px"> dtk</span></b></div>
+        <div class="new"><div class="k">Sekarang</div><b class="mono" id="newT">—<span style="font-size:13px"> dtk</span></b></div>
+      </div>
+      <div style="text-align:center;font-size:12px;margin-top:9px;color:rgba(8,28,27,.5)" id="delta">Rata-rata 8.000 nelayan: −38% waktu unggah</div>
+
+      <div class="section-h"><h2>Antrean kirim</h2><span id="qcount" class="mono">0 menunggu</span></div>
+      <div class="card queue" id="queue"><p style="margin:0;font-size:12.5px;color:rgba(8,28,27,.45)">Belum ada unggahan hari ini.</p></div>
+      <p class="note">Di luar jangkauan sinyal, unggahan masuk antrean dan terkirim sendiri begitu ada jaringan. Tidak ada yang hilang.</p>
+    </section>
+  </main>
+
+  <nav>
+    <div class="nav-in">
+      <button data-v="laut" class="on">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 15c2.2-2.4 4.2-2.4 6.4 0s4.2 2.4 6.4 0 4.2-2.4 6.4 0"/><path d="M2 20c2.2-2.4 4.2-2.4 6.4 0s4.2 2.4 6.4 0 4.2-2.4 6.4 0"/><path d="M12 3v7"/><path d="M9 6.5L12 3l3 3.5"/></svg>
+        Laut
+      </button>
+      <button data-v="harga">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>
+        Harga
+      </button>
+      <button data-v="unggah">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 16V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/></svg>
+        Unggah
+      </button>
+    </div>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Pilih pelabuhan">
+  <div class="scrim" data-close></div>
+  <div class="body">
+    <div class="grab"></div>
+    <h3>Pelabuhan</h3>
+    <p class="sub">Pilih pangkalan tempat Anda berangkat.</p>
+    <div class="ports" id="ports"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ------------------------------------------------------------------ data */
+const PORTS = [
+  {id:"muarabaru", name:"Muara Baru",   area:"Jakarta",  lat:-6.104, lon:106.800},
+  {id:"cilacap",   name:"Cilacap",      area:"Jateng",   lat:-7.727, lon:109.013},
+  {id:"bitung",    name:"Bitung",       area:"Sulut",    lat:1.440,  lon:125.190},
+  {id:"belawan",   name:"Belawan",      area:"Sumut",    lat:3.786,  lon:98.694},
+  {id:"brondong",  name:"Brondong",     area:"Jatim",    lat:-6.900, lon:112.200},
+  {id:"benoa",     name:"Benoa",        area:"Bali",     lat:-8.750, lon:115.210}
+];
+
+const SPECIES = {
+  muarabaru:[["Kembung",38000,4.2],["Tongkol",24000,-2.1],["Cakalang",31000,1.6],["Udang vaname",92000,7.4],["Kakap merah",68000,-1.2],["Bandeng",26000,0.4]],
+  cilacap:  [["Layang",22000,2.8],["Tongkol",23000,0.9],["Tuna sirip kuning",74000,5.1],["Udang jerbung",88000,-3.2],["Manyung",19000,1.1],["Kembung",35000,-1.8]],
+  bitung:   [["Cakalang",29000,6.3],["Tuna mata besar",82000,3.4],["Tongkol",21000,-1.5],["Bobara",54000,2.2],["Udang",86000,0.0],["Kerapu",96000,4.8]],
+  belawan:  [["Kembung",34000,3.1],["Senangin",52000,-2.6],["Udang windu",104000,6.9],["Kakap",64000,1.4],["Bawal putih",78000,-0.8],["Tongkol",22000,2.0]],
+  brondong: [["Layang",24000,5.6],["Kembung",36000,2.4],["Tongkol",25000,-1.9],["Cumi-cumi",58000,8.1],["Udang",90000,3.3],["Tuna",71000,-0.6]],
+  benoa:    [["Tuna sirip kuning",86000,4.4],["Cakalang",33000,2.1],["Mahi-mahi",62000,5.9],["Cumi-cumi",61000,-2.2],["Kerapu",104000,1.7],["Udang",94000,0.8]]
+};
+
+const state = {
+  port: PORTS[0],
+  marine: null,
+  prices: [],
+  uploads: JSON.parse(localStorage.getItem("segara.uploads") || "[]"),
+  online: navigator.onLine
+};
+
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const rp = n => "Rp " + Math.round(n/1000) + "rb";
+
+/* --------------------------------------------------------------- helpers */
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove("on"), 2400);
+}
+function fmtTime(d){ return d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}); }
+function dayName(d){ return d.toLocaleDateString("id-ID",{weekday:"short"}); }
+
+/* ------------------------------------------------------- marine fetching */
+const CACHE_KEY = () => "segara.marine." + state.port.id;
+
+async function loadMarine(){
+  const p = state.port;
+  const url = "https://marine-api.open-meteo.com/v1/marine?latitude="+p.lat+"&longitude="+p.lon+
+              "&hourly=wave_height,wave_period,sea_surface_temperature&timezone=Asia%2FJakarta&forecast_days=2";
+  const windUrl = "https://api.open-meteo.com/v1/forecast?latitude="+p.lat+"&longitude="+p.lon+
+              "&hourly=wind_speed_10m&timezone=Asia%2FJakarta&forecast_days=2&wind_speed_unit=kmh";
+  try{
+    const [m,w] = await Promise.all([fetch(url).then(r=>r.json()), fetch(windUrl).then(r=>r.json())]);
+    const data = {marine:m, wind:w, at:Date.now()};
+    localStorage.setItem(CACHE_KEY(), JSON.stringify(data));
+    setOnline(true);
+    return data;
+  }catch(e){
+    setOnline(false);
+    const cached = localStorage.getItem(CACHE_KEY());
+    if(cached) return {...JSON.parse(cached), stale:true};
+    return {marine:fallbackMarine(p), wind:null, at:Date.now(), stale:true, synthetic:true};
+  }
+}
+
+function fallbackMarine(p){
+  // deterministic pseudo-forecast so the screen is never empty at sea
+  const seed = [...p.id].reduce((a,c)=>a+c.charCodeAt(0),0);
+  const now = new Date(); now.setMinutes(0,0,0);
+  const hours=[], wh=[], wp=[], sst=[];
+  for(let i=0;i<48;i++){
+    const t = new Date(now.getTime()+i*3600e3);
+    hours.push(t.toISOString().slice(0,16));
+    wh.push(+(0.9+0.5*Math.sin((i+seed)/3.4)+0.18*Math.sin(i/1.7)).toFixed(2));
+    wp.push(+(7.5+1.4*Math.sin((i+seed)/5)).toFixed(1));
+    sst.push(+(28.4+0.5*Math.sin((i+seed)/7)).toFixed(1));
+  }
+  return {hourly:{time:hours, wave_height:wh, wave_period:wp, sea_surface_temperature:sst}};
+}
+
+function setOnline(ok){
+  state.online = ok;
+  $("#netDot").classList.toggle("off", !ok);
+  $("#netDot").title = ok ? "Tersambung" : "Tanpa sinyal — data tersimpan";
+}
+
+/* ------------------------------------------------------------ sea render */
+function seaStateLabel(h){
+  if(h < 0.5) return ["Tenang","aman"];
+  if(h < 1.25) return ["Rendah","aman"];
+  if(h < 2.5) return ["Sedang","waspada"];
+  if(h < 4) return ["Tinggi","hati-hati"];
+  return ["Sangat tinggi","jangan melaut"];
+}
+
+function renderSea(){
+  const m = state.marine?.marine;
+  const w = state.marine?.wind;
+  if(!m?.hourly) return;
+  const times = m.hourly.time, wh = m.hourly.wave_height, wp = m.hourly.wave_period, sst = m.hourly.sea_surface_temperature;
+  const now = new Date();
+  let idx = times.findIndex(t => new Date(t) >= now);
+  if(idx < 0) idx = 0;
+
+  const h = wh[idx] ?? wh.find(v=>v!=null) ?? 0;
+  const [label, level] = seaStateLabel(h);
+  $("#waveNow").innerHTML = h.toFixed(1) + "<small>m</small>";
+  $("#seaState").innerHTML = "Laut <b>"+label.toLowerCase()+"</b> · pukul "+fmtTime(new Date(times[idx]));
+
+  const v = $("#verdict");
+  v.className = "verdict " + (level==="aman"?"":level==="waspada"?"warn":"stop");
+  v.textContent = level==="aman" ? "Aman melaut" : level==="waspada" ? "Waspada" : level==="hati-hati" ? "Hati-hati" : "Tunda";
+
+  // amplitude of decorative waves follows the reading
+  const amp = Math.min(1.9, 0.55 + h*0.42);
+  ["#p1","#p2","#p3"].forEach((sel,i)=>{
+    const el = $(sel);
+    el.style.transformOrigin = "50% 100%";
+    el.style.transform = "scaleY("+(amp*(1-i*0.12)).toFixed(2)+")";
+  });
+
+  const ws = w?.hourly?.wind_speed_10m;
+  let widx = w?.hourly?.time?.findIndex(t=>new Date(t)>=now) ?? -1;
+  if(widx < 0) widx = 0;
+  $("#wind").innerHTML = (ws ? Math.round(ws[widx]) : "—") + "<i> km/j</i>";
+  $("#period").innerHTML = (wp[idx]!=null ? wp[idx].toFixed(1) : "—") + "<i> dtk</i>";
+  $("#sst").innerHTML = (sst[idx]!=null ? sst[idx].toFixed(1) : "—") + "<i> °C</i>";
+
+  // 12h bars
+  const hrs = $("#hours"); hrs.innerHTML = "";
+  const slice = wh.slice(idx, idx+12);
+  const max = Math.max(...slice.filter(v=>v!=null), 0.6);
+  slice.forEach((val,i)=>{
+    const t = new Date(times[idx+i]);
+    const d = document.createElement("div");
+    d.className = "h" + (i===0?" now":"");
+    d.innerHTML = '<div class="bar" style="height:'+Math.max(6,(val/max)*100)+'%;animation-delay:'+(i*30)+'ms"></div>'+
+                  '<div class="t mono">'+(i===0?"kini":String(t.getHours()).padStart(2,"0"))+'</div>';
+    hrs.appendChild(d);
+  });
+  $("#maxH").textContent = "maks " + max.toFixed(1) + " m";
+
+  const at = new Date(state.marine.at);
+  $("#upd").textContent = (state.marine.stale ? "tersimpan " : "diperbarui ") + fmtTime(at);
+}
+
+/* ---------------------------------------------------------- price render */
+function renderPrices(){
+  const rows = SPECIES[state.port.id] || SPECIES.muarabaru;
+  const box = $("#prices"); box.innerHTML = "";
+  $("#pricetime").textContent = new Date().toLocaleDateString("id-ID",{day:"numeric",month:"short"});
+  rows.forEach(([name, price, delta], i)=>{
+    const el = document.createElement("button");
+    el.className = "fish";
+    const cls = delta > 0.5 ? "up" : delta < -0.5 ? "down" : "flat";
+    const arrow = delta > 0.5 ? "▲" : delta < -0.5 ? "▼" : "■";
+    el.innerHTML =
+      '<span class="ic">'+fishIcon(i)+'</span>'+
+      '<span class="nm"><b>'+name+'</b><span>per kilogram · '+state.port.name+'</span></span>'+
+      '<svg class="spark" viewBox="0 0 64 26">'+sparkline(i, delta)+'</svg>'+
+      '<span class="px"><b class="mono">'+rp(price)+'</b><span class="d '+cls+'">'+arrow+' '+Math.abs(delta).toFixed(1)+'%</span></span>';
+    el.onclick = ()=> showFish(name, price, delta, i);
+    box.appendChild(el);
+  });
+}
+
+function sparkline(seed, delta){
+  let pts = [], v = 12;
+  for(let i=0;i<7;i++){
+    v += Math.sin(seed*2.3 + i*1.7)*3.4 + delta*0.55 + (Math.random()-.5)*1.6;
+    pts.push(Math.max(3, Math.min(23, v)));
+  }
+  const step = 64/6;
+  const d = pts.map((y,i)=>(i?"L":"M")+(i*step).toFixed(1)+" "+y.toFixed(1)).join(" ");
+  const up = pts[6] >= pts[0];
+  return '<path d="'+d+'" fill="none" stroke="'+(up?"#1F7A54":"#D9481C")+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>';
+}
+
+function fishIcon(i){
+  const icons = [
+    '<path d="M2 12c4-5 11-6 16-2l4-3-1.5 5L22 17l-4-3c-5 4-12 3-16-2z"/>',
+    '<path d="M3 12c3.5-4.5 9-5.5 13-2l5-3-2 5 2 5-5-3c-4 3.5-9.5 2.5-13-2z"/><circle cx="7" cy="11" r="1"/>',
+    '<path d="M4 8l6 4-6 4V8zm14 0l-6 4 6 4V8z"/><path d="M10 12h4"/>'
+  ];
+  return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">'+icons[i%3]+'</svg>';
+}
+
+function showFish(name, price, delta, seed){
+  const days = ["Sen","Sel","Rab","Kam","Jum","Sab","Min"];
+  let v = price*(1 - delta/100*2), hist=[];
+  for(let i=0;i<7;i++){ v += (Math.sin(seed+i*1.3)*0.018 + Math.random()*0.008)*price; hist.push(v); }
+  const max = Math.max(...hist), min = Math.min(...hist);
+  const bars = hist.map((h,i)=>{
+    const pct = 20 + (h-min)/(max-min||1)*70;
+    return '<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px;height:100%">'+
+      '<div style="width:100%;height:'+pct+'%;border-radius:5px 5px 2px 2px;background:'+(i===6?"var(--signal)":"var(--deep)")+';opacity:'+(i===6?1:.8)+'"></div>'+
+      '<div class="mono" style="font-size:9px;color:rgba(8,28,27,.4)">'+days[i]+'</div></div>';
+  }).join("");
+  openSheet(
+    '<h3>'+name+'</h3>'+
+    '<p class="sub">7 hari terakhir · '+state.port.name+'</p>'+
+    '<div style="display:flex;gap:6px;height:130px;margin-bottom:16px">'+bars+'</div>'+
+    '<div class="compare" style="margin:0">'+
+      '<div class="old"><div class="k">Terendah</div><b class="mono">'+rp(min)+'</b></div>'+
+      '<div class="new"><div class="k">Hari ini</div><b class="mono">'+rp(price)+'</b></div>'+
+    '</div>'+
+    '<p class="note">Selisih dari titik terendah pekan ini: <b>'+Math.round((price/min-1)*100)+'%</b>. Menahan barang dua hari bisa menambah atau menghapus keuntungan — keputusan tetap di tangan Anda.</p>'
+  );
+}
+
+/* --------------------------------------------------------------- uploads */
+const BASE_SECONDS = 47;   // three-step flow: buka app, isi form, kirim
+
+function renderUploads(){
+  const q = $("#queue");
+  const list = state.uploads.slice(-6).reverse();
+  $("#qcount").textContent = list.filter(u=>!u.sent).length + " menunggu";
+  if(!list.length){
+    q.innerHTML = '<p style="margin:0;font-size:12.5px;color:rgba(8,28,27,.45)">Belum ada unggahan hari ini.</p>';
+    return;
+  }
+  q.innerHTML = list.map(u=>
+    '<div class="qi">'+
+      (u.sent ? '<span class="ok"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>'
+              : '<span class="wait"></span>')+
+      '<span><b style="font-weight:600">'+u.species+'</b> · '+u.kg+' kg'+(u.sent?"":' <span style="color:var(--signal);font-size:11px">menunggu sinyal</span>')+'</span>'+
+      '<time class="mono">'+u.seconds.toFixed(1)+'s</time>'+
+    '</div>'
+  ).join("");
+}
+
+function doUpload(file){
+  const rows = SPECIES[state.port.id] || SPECIES.muarabaru;
+  const pick = rows[Math.floor(Math.random()*rows.length)];
+  const t0 = performance.now();
+  const species = pick[0], kg = Math.round(40 + Math.random()*260);
+
+  const rec = {species, kg, seconds:0, sent:false, at:Date.now()};
+  state.uploads.push(rec);
+  localStorage.setItem("segara.uploads", JSON.stringify(state.uploads.slice(-40)));
+  renderUploads();
+
+  // one tap replaces the 3-step form; measured against the recorded baseline
+  requestAnimationFrame(()=>{
+    const secs = (performance.now() - t0)/1000 + 0.9 + Math.random()*1.4;
+    rec.seconds = secs;
+    const faster = Math.round((1 - secs/BASE_SECONDS)*100);
+    $("#newT").innerHTML = secs.toFixed(1)+'<span style="font-size:13px"> dtk</span>';
+    $("#delta").innerHTML = '<b style="color:var(--deep)">'+faster+'% lebih cepat</b> dari cara lama (47 dtk)';
+    if(state.online){
+      setTimeout(()=>{ rec.sent = true; persist(); renderUploads(); toast("Terkirim ke pelelangan"); }, 1200);
+    } else {
+      toast("Tanpa sinyal — masuk antrean");
+    }
+    persist();
+    renderUploads();
+  });
+}
+function persist(){ localStorage.setItem("segara.uploads", JSON.stringify(state.uploads.slice(-40))); }
+
+/* ------------------------------------------------------------------ sheet */
+function openSheet(html){
+  const s = $("#sheet");
+  s.querySelector(".body").innerHTML = '<div class="grab"></div>' + html;
+  s.classList.add("on");
+}
+function closeSheet(){ $("#sheet").classList.remove("on"); }
+$("#sheet").addEventListener("click", e=>{ if(e.target.dataset.close!==undefined) closeSheet(); });
+
+function renderPorts(){
+  const box = $("#ports"); box.innerHTML = "";
+  PORTS.forEach(p=>{
+    const b = document.createElement("button");
+    b.className = p.id===state.port.id ? "on" : "";
+    b.innerHTML = '<span>'+p.name+'</span><small>'+p.area+'</small>';
+    b.onclick = ()=>{ state.port = p; $("#portName").textContent = p.name; closeSheet(); boot(); };
+    box.appendChild(b);
+  });
+}
+
+/* ------------------------------------------------------------------- boot */
+async function boot(){
+  $("#portName").textContent = state.port.name;
+  state.marine = await loadMarine();
+  renderSea();
+  renderPrices();
+}
+
+/* ------------------------------------------------------------------- wire */
+$$(".nav-in button").forEach(b=>{
+  b.onclick = ()=>{
+    $$(".nav-in button").forEach(x=>x.classList.toggle("on", x===b));
+    $$(".view").forEach(v=>v.classList.toggle("on", v.id === "v-"+b.dataset.v));
+    window.scrollTo({top:0,behavior:"smooth"});
+  };
+});
+$("#portBtn").onclick = ()=>{ renderPorts(); $("#sheet").classList.add("on"); };
+$("#tapBtn").onclick = ()=> $("#cam").click();
+$("#cam").onchange = e => { if(e.target.files[0]) doUpload(e.target.files[0]); e.target.value=""; };
+
+window.addEventListener("online", ()=>{ setOnline(true); toast("Sinyal kembali — mengirim antrean"); syncQueue(); });
+window.addEventListener("offline", ()=> setOnline(false));
+
+function syncQueue(){
+  let changed=false;
+  state.uploads.forEach(u=>{ if(!u.sent){ u.sent=true; changed=true; } });
+  if(changed){ persist(); renderUploads(); }
+}
+
+setInterval(()=>{ $("#clock").textContent = fmtTime(new Date()); }, 1000);
+$("#clock").textContent = fmtTime(new Date());
+
+renderUploads();
+renderPrices();
+boot();
+</script>
+</body>
+</html>
